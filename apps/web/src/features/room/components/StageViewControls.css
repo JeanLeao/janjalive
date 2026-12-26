@@ -33,8 +33,8 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #484f58 #0d1117;
+  /* A visible scrollbar takes width from the rail and clips the buttons. */
+  scrollbar-width: none;
   margin-top: 4px;
   padding: 1px;
   width: var(--stage-rail-width, 48px);
@@ -72,3 +72,15 @@
 
 @media (max-width: 640px) { .stage-main-container:not(.stage-comparing) .stage-view-controls { top: 108px; } }
 @media (max-width: 768px), (pointer: coarse) { .stage-view-controls { --stage-rail-width: 56px; } }
+/* Shorter windows with a mouse get compact buttons and more room, so the rail fits without scrolling. */
+@media (max-height: 800px) and (min-width: 769px) and (pointer: fine) {
+  .stage-view-controls { --stage-control-size: 34px; --stage-rail-width: 40px; top: 64px; bottom: 16px; }
+  .stage-view-controls .zoom-reset-btn { min-width: var(--stage-control-size) !important; }
+}
+
+/* Fullscreen idle state, see useIdleStageChrome. */
+.stage-chrome { transition: opacity 0.2s ease; }
+[data-idle] { cursor: none; }
+[data-idle] * { cursor: none !important; }
+[data-idle] .stage-chrome { opacity: 0; }
+[data-idle] .stage-chrome, [data-idle] .stage-chrome * { pointer-events: none !important; }

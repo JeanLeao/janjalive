@@ -39,6 +39,32 @@ export function formatSharingErrorMessage(error: unknown): string {
   return messages[err.name ?? ''] || `Falha ${err.name || 'desconhecida'}: ${err.message || 'o navegador não informou o motivo.'}`;
 }
 
+export const SYSTEM_AUDIO_STORAGE_KEY = 'screen_room_include_system_audio';
+
+export function getStoredSystemAudioPreference(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(SYSTEM_AUDIO_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setStoredSystemAudioPreference(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SYSTEM_AUDIO_STORAGE_KEY, String(enabled));
+  } catch {
+    // Without storage the capture keeps the safe default: tab audio only.
+  }
+}
+
+// TypeScript's DOM lib does not declare these Screen Capture options yet.
+interface CaptureOptions extends DisplayMediaStreamOptions {
+  systemAudio: 'include' | 'exclude';
+  windowAudio?: 'exclude';
+}
+
 export async function captureDisplayMedia(quality: QualitySelection, onCaptured?: (stream: MediaStream) => void): Promise<MediaStream> {
   if (!canShareScreen()) {
     throw new Error(getShareSupportMessage());
@@ -49,18 +75,23 @@ export async function captureDisplayMedia(quality: QualitySelection, onCaptured?
   // IMPORTANT: We only request display media with audio from the screen/tab.
   // This screen capture never requests microphone permissions; optional video-only
   // camera capture is owned separately by CameraController.
-  const constraints: DisplayMediaStreamOptions = {
-    video: {
-      // Chromium fixes native source capabilities from the initial ideal as well
-      // as max. Reserve 60 here, then constrain the unpublished track below.
-      frameRate: { ideal: CAPTURE_FRAMERATE_ENVELOPE, max: CAPTURE_FRAMERATE_ENVELOPE },
-      width: { ideal: profile.width, max: profile.width },
-      height: { ideal: profile.height, max: profile.height },
-    },
-    audio: true,
+  const video: MediaTrackConstraints = {
+    // Chromium fixes native source capabilities from the initial ideal as well
+    // as max. Reserve 60 here, then constrain the unpublished track below.
+    frameRate: { ideal: CAPTURE_FRAMERATE_ENVELOPE, max: CAPTURE_FRAMERATE_ENVELOPE },
+    width: { ideal: profile.width, max: profile.width },
+    height: { ideal: profile.height, max: profile.height },
   };
+  const options: CaptureOptions = { video, audio: true, systemAudio: 'include' };
+  // System audio carries the voices of a call running on this computer back to
+  // the people in that call, so only tab audio is offered unless the user opts in.
+  if (!getStoredSystemAudioPreference()) {
+    video.displaySurface = 'browser';
+    options.systemAudio = 'exclude';
+    options.windowAudio = 'exclude';
+  }
 
-  const stream = await navigator.mediaDevices.getDisplayMedia(constraints);
+  const stream = await navigator.mediaDevices.getDisplayMedia(options);
   // Register ownership immediately: session cleanup must not wait for constraints.
   try { onCaptured?.(stream); }
   catch (error) { stopAllTracks(stream); throw error; }

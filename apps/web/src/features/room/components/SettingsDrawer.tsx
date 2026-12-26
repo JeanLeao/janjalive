@@ -29,6 +29,7 @@ import {
   IconShield,
   IconInfo,
 } from './Icons';
+import { getStoredSystemAudioPreference, setStoredSystemAudioPreference } from '../media/display-media';
 
 export interface SettingsDrawerProps {
   opened: boolean;
@@ -70,6 +71,12 @@ export function SettingsDrawer({
   const measurementLabel = { unavailable: 'Estatísticas indisponíveis', 'no-report': 'Sem amostra', unsupported: 'Campo não fornecido pelo navegador', pending: 'Medição ainda não estabelecida', measured: 'Medido' };
   const [copiedLogs, setCopiedLogs] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
+  const [includeSystemAudio, setIncludeSystemAudio] = useState(getStoredSystemAudioPreference);
+
+  const handleIncludeSystemAudio = (enabled: boolean): void => {
+    setStoredSystemAudioPreference(enabled);
+    setIncludeSystemAudio(getStoredSystemAudioPreference());
+  };
 
   const handleCopyLogs = async () => {
     if (typeof window !== 'undefined') {
@@ -238,9 +245,28 @@ export function SettingsDrawer({
                 Áudio da tela
               </Text>
               <Text size="xs" c="#8c959f">
-                O áudio transmitido provém da aba do navegador ou janela compartilhada. O microfone pessoal nunca é requisitado.
+                Por padrão, só o áudio da aba compartilhada é transmitido. O microfone pessoal nunca é requisitado.
               </Text>
             </div>
+
+            <Box
+              style={{
+                padding: '14px',
+                borderRadius: '8px',
+                backgroundColor: '#161b22',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <Switch
+                checked={includeSystemAudio}
+                onChange={(event) => handleIncludeSystemAudio(event.currentTarget.checked)}
+                label="Permitir áudio do sistema"
+                description="Ao compartilhar a tela inteira ou uma janela. Quem estiver em call com você (ex.: Discord) pode ouvir a própria voz. Vale a partir da próxima captura ou troca de tela."
+                size="sm"
+                color="blue"
+                styles={{ label: { color: '#fff', fontWeight: 600 }, description: { color: '#8c959f', lineHeight: 1.45 } }}
+              />
+            </Box>
 
             <Box
               style={{
@@ -287,7 +313,7 @@ export function SettingsDrawer({
               }}
             >
               <Text size="xs" c="#8c959f">
-                <strong>Dica:</strong> No Chrome e Edge, selecione "Aba do Chrome" ao compartilhar para garantir a transmissão de áudio em sincronia com o vídeo.
+                <strong>Dica:</strong> No Chrome e Edge, escolha a opção de aba ao compartilhar e marque o áudio da aba. Assim as vozes de uma call em outro app ou aba ficam fora da transmissão.
               </Text>
             </Box>
           </Stack>

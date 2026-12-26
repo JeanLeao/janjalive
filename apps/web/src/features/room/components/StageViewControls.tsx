@@ -12,7 +12,7 @@ export function StageViewControls({ expanded, onExpandedChange, label, container
 }) {
   const toolsId = useId();
   const toggleLabel = expanded ? 'Recolher ferramentas' : 'Expandir ferramentas';
-  return <Box ref={containerRef} className="stage-view-controls" role="group" aria-label={label}>
+  return <Box ref={containerRef} className="stage-view-controls stage-chrome" role="group" aria-label={label}>
     <Tooltip label={toggleLabel} position="left" events={{ hover: true, focus: true, touch: false }} withArrow>
       <Button variant="subtle" color="gray" className="stage-controls-toggle" data-control-id="tools-toggle"
         aria-label={toggleLabel} aria-expanded={expanded} aria-controls={toolsId} onClick={() => onExpandedChange(!expanded)}>

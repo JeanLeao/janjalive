@@ -22,6 +22,7 @@ import { usePictureInPicture } from '../hooks/usePictureInPicture';
 import { useVideoZoom } from '../hooks/useVideoZoom';
 import { useMediaStreamVideo } from '../hooks/useMediaStreamVideo';
 import { useVideoScreenshot } from '../hooks/useVideoScreenshot';
+import { useIdleStageChrome } from '../hooks/useIdleStageChrome';
 import {
   formatDisplayName,
   getAvatarColor,
@@ -200,6 +201,8 @@ export function RoomStage({
       document.removeEventListener('fullscreenchange', handleFsChange);
     };
   }, []);
+
+  useIdleStageChrome(stageContainerRef, isFullscreen);
 
   const toggleFullscreen = async () => {
     if (!stageContainerRef.current) return;
@@ -922,7 +925,7 @@ export function RoomStage({
       `}</style>
       {stageNav}
       <Box className="comparison-panel" role={comparing ? 'region' : undefined} aria-label={comparing ? 'Transmissão principal' : undefined}>
-      <Box className={comparing ? 'comparison-header' : (showAccess ? 'stage-top-right stage-top-right-access' : 'stage-top-right')}>
+      <Box className={comparing ? 'comparison-header stage-chrome' : (showAccess ? 'stage-top-right stage-top-right-access stage-chrome' : 'stage-top-right stage-chrome')}>
         {comparing && (
           <Box className="comparison-selector-pill">
             <span className="comparison-role-tag" data-role="primary">
@@ -1037,7 +1040,7 @@ export function RoomStage({
         {/* Top-Left Streamer Badge (Traditional stage only; in comparison mode the compact selector pill identifies the presenter) */}
         {!comparing && (
           <Box
-            className="stage-streamer-badge"
+            className="stage-streamer-badge stage-chrome"
             style={{
               position: 'absolute',
               top: 14,
@@ -1090,7 +1093,7 @@ export function RoomStage({
 
       </Box>
       {comparing && secondaryStream && <Box className="comparison-panel" role="region" aria-label="Transmissão secundária">
-        <Box className="comparison-header">
+        <Box className="comparison-header stage-chrome">
           <Box className="comparison-selector-pill">
             <span className="comparison-role-tag" data-role="secondary">
               <span style={{
@@ -1251,31 +1254,24 @@ function SpotlightVideoPlayer({
   onRetry?: () => void;
 }) {
   // RoomStage selects the sole audible player; local previews never produce sound.
-  const [hasAudioTrack, setHasAudioTrack] = useState(false);
+  // Read on every render: tracks that PeerManager adds to a remote stream by
+  // script (audio enabled mid-share) never fire `addtrack`.
+  const liveAudioTracks = stream?.getAudioTracks().filter(track => track.readyState === 'live') ?? [];
+  const hasAudioTrack = liveAudioTracks.length > 0;
+  const liveAudioKey = liveAudioTracks.map(track => track.id).join(' ');
+  const [, setTrackRevision] = useState(0);
   useEffect(() => {
-    const tracks = new Set<MediaStreamTrack>();
-    const sync = () => {
-      const liveTracks = new Set(stream?.getAudioTracks().filter(track => track.readyState === 'live') ?? []);
-      for (const track of tracks) {
-        if (!liveTracks.has(track)) {
-          track.removeEventListener('ended', sync);
-          tracks.delete(track);
-        }
-      }
-      for (const track of liveTracks) {
-        if (!tracks.has(track)) { tracks.add(track); track.addEventListener('ended', sync); }
-      }
-      setHasAudioTrack(liveTracks.size > 0);
-    };
-    sync();
-    stream?.addEventListener('addtrack', sync);
-    stream?.addEventListener('removetrack', sync);
+    const refresh = () => setTrackRevision(revision => revision + 1);
+    const tracks = stream?.getAudioTracks() ?? [];
+    tracks.forEach(track => track.addEventListener('ended', refresh));
+    stream?.addEventListener('addtrack', refresh);
+    stream?.addEventListener('removetrack', refresh);
     return () => {
-      stream?.removeEventListener('addtrack', sync);
-      stream?.removeEventListener('removetrack', sync);
-      tracks.forEach(track => track.removeEventListener('ended', sync));
+      tracks.forEach(track => track.removeEventListener('ended', refresh));
+      stream?.removeEventListener('addtrack', refresh);
+      stream?.removeEventListener('removetrack', refresh);
     };
-  }, [stream]);
+  }, [stream, liveAudioKey]);
   const audioAvailable = Boolean(stream && !audio.paused && audio.hasAudio && hasAudioTrack);
   const [playback, setPlayback] = useState('Conectando');
   const videoRef = useMediaStreamVideo(stream, isLocal || !audio.selected || audio.preference.muted || !audioAvailable, setPlayback, !isLocal && remotePeerId && stream ? () => onVideoPresented?.(remotePeerId, stream) : undefined, audio.preference.volume);
