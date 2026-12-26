@@ -154,6 +154,7 @@ export function FloatingControlDock({
             width: 42px !important;
             height: 42px !important;
           }
+          .floating-dock-add-audio .floating-dock-primary-label { display: none; }
           .floating-dock-primary .mantine-Button-section { margin-inline-end: 6px; }
           .floating-dock-primary {
             height: 42px !important;
@@ -244,29 +245,31 @@ export function FloatingControlDock({
         {/* Screen Audio Warning / Toggle */}
         {isSharing && !hasAudioTrack && (
           <Tooltip
-            label="Transmissão sem áudio do sistema/aba. Para incluir áudio, selecione uma aba ou compartilhe o áudio do sistema."
+            label="Transmissão sem áudio. Clique, escolha a aba e marque o áudio dela: a live continua no ar."
             events={{ hover: true, focus: true, touch: false }} withArrow multiline w={220}
           >
-            <Box
-              aria-label="Aviso: transmissão sem áudio"
-              tabIndex={0}
-              role="status"
-              className="floating-dock-btn"
+            <UnstyledButton
+              aria-label="Adicionar áudio"
+              className="floating-dock-add-audio"
+              disabled={switchPending || !onSwitchCapture}
+              onClick={onSwitchCapture}
               style={{
-                width: 42,
-                height: 42,
-                borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                gap: 6,
+                flexShrink: 0,
+                height: 42,
+                minWidth: 42,
+                borderRadius: 24,
                 backgroundColor: 'rgba(217, 119, 6, 0.15)',
                 border: '1px solid rgba(245, 158, 11, 0.4)',
                 color: '#fbbf24',
-                cursor: 'default',
               }}
             >
-              <IconVolumeMute size={18} />
-            </Box>
+              <IconVolumeMute size={18} aria-hidden />
+              <Text component="span" size="sm" fw={600} className="floating-dock-primary-label" pr={6}>Adicionar áudio</Text>
+            </UnstyledButton>
           </Tooltip>
         )}
 

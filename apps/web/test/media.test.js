@@ -7,6 +7,7 @@ import {
   captureDisplayMedia,
   setStreamAudioMuted,
   stopAllTracks,
+  setStoredSystemAudioPreference,
 } from '../src/features/room/media/display-media.ts';
 import { MockMediaStream, MockMediaStreamTrack } from './mock-webrtc.js';
 
@@ -103,6 +104,35 @@ test('media: captureDisplayMedia NEVER uses getUserMedia and NEVER captures micr
 
   delete globalThis.window;
   if (origNavigator) Object.defineProperty(globalThis, 'navigator', origNavigator);
+  else delete globalThis.navigator;
+});
+
+test('media: capture offers only tab audio unless system audio was opted in', async () => {
+  const stored = new Map();
+  let received = null;
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  globalThis.window = {
+    isSecureContext: true,
+    localStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value) },
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { mediaDevices: { getDisplayMedia: async options => { received = options; return new MockMediaStream([new MockMediaStreamTrack('video')]); } } },
+    configurable: true,
+    writable: true,
+  });
+  const quality = { priority: 'sharpness', profile: 'balanced', fps: 20 };
+  await captureDisplayMedia(quality);
+  assert.equal(received.audio, true);
+  assert.equal(received.systemAudio, 'exclude');
+  assert.equal(received.windowAudio, 'exclude');
+  assert.equal(received.video.displaySurface, 'browser');
+  setStoredSystemAudioPreference(true);
+  await captureDisplayMedia(quality);
+  assert.equal(received.systemAudio, 'include');
+  assert.equal('windowAudio' in received, false);
+  assert.equal('displaySurface' in received.video, false);
+  delete globalThis.window;
+  if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
   else delete globalThis.navigator;
 });
 
